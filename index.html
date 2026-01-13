@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Taskly - To-Do List & Kalender Akademik</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+        header {
+            background-color: #af4c9e;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .section {
+            margin-bottom: 30px;
+        }
+        h2 {
+            border-bottom: 2px solid #af4c9e;
+            padding-bottom: 10px;
+        }
+        #task-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        #task-form input, #task-form textarea, #task-form button {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        #task-form input[type="text"], #task-form textarea {
+            flex: 1;
+            min-width: 200px;
+        }
+        #task-form button {
+            background-color: #af4c9e;
+            color: white;
+            cursor: pointer;
+        }
+        #task-form button:hover {
+            background-color: #784caf;
+        }
+        #task-list {
+            list-style: none;
+            padding: 0;
+        }
+        .task-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            transition: background-color 0.3s;
+        }
+        .task-item:hover {
+            background-color: #f9f9f9;
+        }
+        .task-item.done {
+            text-decoration: line-through;
+            color: #888;
+            order: 1; /* Move to bottom */
+        }
+        .task-item.reminder {
+            background-color: #ffe6e6;
+            border-left: 5px solid #ff0000;
+        }
+        .task-checkbox {
+            margin-right: 10px;
+        }
+        .task-details {
+            flex: 1;
+        }
+        .task-deadline {
+            font-size: 0.9em;
+            color: #666;
+        }
+        .delete-btn {
+            background-color: #f44336;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .delete-btn:hover {
+            background-color: #d32f2f;
+        }
+        #calendar {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+        }
+        .calendar-day {
+            padding: 10px;
+            border: 1px solid #ddd;
+            text-align: center;
+            cursor: pointer;
+            background-color: #fff;
+        }
+        .calendar-day:hover {
+            background-color: #e0f7fa;
+        }
+        .calendar-day.today {
+            background-color: #af4c9e;
+            color: white;
+        }
+        .calendar-day.has-task {
+            background-color: #fff3cd;
+        }
+        .calendar-header {
+            font-weight: bold;
+            background-color: #af4c9e;
+            color: white;
+        }
+        #task-details {
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Taskly</h1>
+        <p>To-Do List & Kalender Akademik</p>
+    </header>
+    <div class="container">
+        <div class="section">
+            <h2>Daftar Tugas</h2>
+            <form id="task-form">
+                <input type="text" id="task-title" placeholder="Judul Tugas" required>
+                <textarea id="task-desc" placeholder="Deskripsi Tugas"></textarea>
+                <input type="date" id="task-deadline" required>
+                <button type="submit">Tambah Tugas</button>
+            </form>
+            <ul id="task-list"></ul>
+        </div>
+        <div class="section">
+            <h2>Kalender Akademik</h2>
+            <div id="calendar"></div>
+            <div id="task-details"></div>
+        </div>
+    </div>
+
+    <script>
+        // Load tasks from localStorage
+        let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+
+        const taskForm = document.getElementById('task-form');
+        const taskList = document.getElementById('task-list');
+        const calendar = document.getElementById('calendar');
+        const taskDetails = document.getElementById('task-details');
+
+        // Render tasks
+        function renderTasks() {
+            taskList.innerHTML = '';
+            tasks.forEach((task, index) => {
+                const li = document.createElement('li');
+                li.className = `task-item ${task.done ? 'done' : ''} ${isReminder(task.deadline) ? 'reminder' : ''}`;
+                li.innerHTML = `
+                    <input type="checkbox" class="task-checkbox" ${task.done ? 'checked' : ''} data-index="${index}">
+                    <div class="task-details">
+                        <strong>${task.title}</strong>
+                        <p>${task.desc}</p>
+                        <span class="task-deadline">Deadline: ${new Date(task.deadline).toLocaleDateString()}</span>
+                    </div>
+                    <button class="delete-btn" data-index="${index}">Hapus</button>
+                `;
+                taskList.appendChild(li);
+            });
+            saveTasks();
+            renderCalendar();
+        }
+
+        // Check if task is a reminder (deadline within 3 days)
+        function isReminder(deadline) {
+            const now = new Date();
+            const taskDate = new Date(deadline);
+            const diffTime = taskDate - now;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            return diffDays <= 3 && diffDays >= 0;
+        }
+
+        // Add task
+        taskForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = document.getElementById('task-title').value;
+            const desc = document.getElementById('task-desc').value;
+            const deadline = document.getElementById('task-deadline').value;
+            tasks.push({ title, desc, deadline, done: false });
+            renderTasks();
+            taskForm.reset();
+        });
+
+        // Handle task actions (checkbox and delete)
+        taskList.addEventListener('click', (e) => {
+            if (e.target.classList.contains('task-checkbox')) {
+                const index = e.target.dataset.index;
+                tasks[index].done = e.target.checked;
+                renderTasks();
+            } else if (e.target.classList.contains('delete-btn')) {
+                const index = e.target.dataset.index;
+                tasks.splice(index, 1);
+                renderTasks();
+            }
+        });
+
+        // Render calendar
+        function renderCalendar() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            calendar.innerHTML = `
+                <div class="calendar-header">Ming</div>
+                <div class="calendar-header">Sen</div>
+                <div class="calendar-header">Sel</div>
+                <div class="calendar-header">Rab</div>
+                <div class="calendar-header">Kam</div>
+                <div class="calendar-header">Jum</div>
+                <div class="calendar-header">Sab</div>
+            `;
+
+            for (let i = 0; i < firstDay; i++) {
+                calendar.innerHTML += '<div></div>';
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const hasTask = tasks.some(task => task.deadline === dateStr);
+                const isToday = day === now.getDate() && month === now.getMonth() && year === now.getFullYear();
+                calendar.innerHTML += `<div class="calendar-day ${isToday ? 'today' : ''} ${hasTask ? 'has-task' : ''}" data-date="${dateStr}">${day}</div>`;
+            }
+        }
+
+        // Handle calendar click
+        calendar.addEventListener('click', (e) => {
+            if (e.target.classList.contains('calendar-day')) {
+                const date = e.target.dataset.date;
+                const dayTasks = tasks.filter(task => task.deadline === date);
+                taskDetails.innerHTML = `<h3>Tugas pada ${new Date(date).toLocaleDateString()}</h3>`;
+                if (dayTasks.length > 0) {
+                    dayTasks.forEach(task => {
+                        taskDetails.innerHTML += `<p><strong>${task.title}</strong> - ${task.desc} (${task.done ? 'Done' : 'To Do'})</p>`;
+                    });
+                } else {
+                    taskDetails.innerHTML += '<p>Tidak ada tugas.</p>';
+                }
+            }
+        });
+
+        // Save tasks to localStorage
+        function saveTasks() {
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+        }
+
+        // Initial render
+        renderTasks();
+    </script>
+</body>
+</html>
